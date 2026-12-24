@@ -19,6 +19,7 @@ cd threejs-practice && python3 -m http.server 8123
 | # | Tiedosto | Aihe | Opin |
 |---|----------|------|------|
 | 1 | index.html | Scene/Camera/Light + InstancedMesh + FPS | InstancedMesh = 300 meshiä 1 draw callilla; fog antaa syvyyden; FPS mitataan, ei arvata |
+| 2 | harjoitus2.html | ShaderMaterial (GLSL) + vertex-värit + 3 valoa | Raw GLSL-quad (uTime-uniform); BufferGeometry color-attribuutti + vertexColors; headless-renderöinti vaatii GPU — headless-screenshot valkoinen = EI todiste, tarkistus selaimessa |
 
 ## Säännöt
 
