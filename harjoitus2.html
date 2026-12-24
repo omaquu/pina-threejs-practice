@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="fi">
+<head>
+<meta charset="utf-8">
+<title>Harjoitus 2 — Shader-materiaali ja vertex-värjäys</title>
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;background:#05070d}
+  #hud{position:fixed;left:8px;top:8px;color:#7ff;font:12px monospace;white-space:pre}
+</style>
+</head>
+<body>
+<div id="hud">loading…</div>
+<script type="importmap">
+{ "imports": { "three": "https://unpkg.com/three@0.160.0/build/three.module.js" } }
+</script>
+<script type="module">
+import * as THREE from 'three';
+
+/* HARJOITUS 2 — mitä opettelin (Pina):
+   1. ShaderMaterial: raw GLSL — position/uv attribuutit tulevat automaattisesti,
+      uniformit (uTime) päivittyvät CPU:lla per frame.
+   2. Vertex-väri: BufferGeometry 'color'-attribuutti + vertexColors:true —
+      yksi geometria voi sisältää gradientin ilman tekstuuria.
+   3. Sekoitus: shaderiin syötetty väri liukuväri per fragment (vUv.y),
+      antaa laadukkaan graadin ilman kuvia.
+   4. Mittaus: raaka performance.now()-delta, gliding average, ei arvailua. */
+
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(60, innerWidth/innerHeight, 0.1, 100);
+camera.position.set(0, 0, 6);
+
+const renderer = new THREE.WebGLRenderer({antialias: true});
+renderer.setSize(innerWidth, innerHeight);
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+document.body.appendChild(renderer.domElement);
+
+/* --- Osa A: shader-koivu tausta (fullscreen quad, gradient + aallot) --- */
+const bgGeo = new THREE.PlaneGeometry(2, 2);
+const bgMat = new THREE.ShaderMaterial({
+  uniforms: { uTime: { value: 0 } },
+  vertexShader: `
+    varying vec2 vUv;
+    void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.999, 1.0); }
+  `,
+  fragmentShader: `
+    uniform float uTime;
+    varying vec2 vUv;
+    void main(){
+      vec3 top = vec3(0.02, 0.03, 0.08);
+      vec3 bot = vec3(0.05, 0.12, 0.20);
+      float wave = 0.03 * sin(vUv.x*14.0 + uTime*1.2);
+      vec3 c = mix(bot, top, vUv.y + wave);
+      gl_FragColor = vec4(c, 1.0);
+    }
+  `,
+  depthTest: false, depthWrite: false
+});
+const bg = new THREE.Mesh(bgGeo, bgMat);
+bg.renderOrder = -1;
+scene.add(bg);
+
+/* --- Osa B: 60 knotin torus-solmu, vertex-värjäys gradientilla --- */
+const knotGeo = new THREE.TorusKnotGeometry(1.4, 0.42, 220, 36);
+const pos = knotGeo.attributes.position;
+const colors = new Float32Array(pos.count * 3);
+const cA = new THREE.Color(0xff7733), cB = new THREE.Color(0x33aaff);
+const tmp = new THREE.Color();
+for (let i = 0; i < pos.count; i++) {
+  const t = (pos.getY(i) + 2.2) / 4.4;          // y → 0..1
+  tmp.lerpColors(cA, cB, t);
+  colors.set([tmp.r, tmp.g, tmp.b], i * 3);
+}
+knotGeo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+
+const knot = new THREE.Mesh(knotGeo, new THREE.MeshStandardMaterial({
+  vertexColors: true, roughness: 0.35, metalness: 0.25
+}));
+scene.add(knot);
+
+/* --- Valot: kolme lähdettä (värilämmön perusteet) --- */
+scene.add(new THREE.AmbientLight(0x30364a, 0.8));
+const key = new THREE.DirectionalLight(0xffffff, 2.2); key.position.set(3, 4, 5); scene.add(key);
+const rim = new THREE.DirectionalLight(0x3355ff, 1.2); rim.position.set(-4, -2, -3); scene.add(rim);
+
+/* --- FPS-mittaus (gliding average 30 framea) --- */
+const hud = document.getElementById('hud');
+let last = performance.now(), avg = 16.7;
+function tick(now) {
+  const dt = now - last; last = now;
+  avg = avg * 0.96 + dt * 0.04;
+
+  bgMat.uniforms.uTime.value = now / 1000;
+  knot.rotation.x = now / 3000;
+  knot.rotation.y = now / 2200;
+
+  renderer.render(scene, camera);
+  hud.textContent = `harjoitus 2 — shader + vertex-värit\nfps: ${(1000/avg).toFixed(1)}  (frame ${avg.toFixed(2)} ms)`;
+  requestAnimationFrame(tick);
+}
+requestAnimationFrame(tick);
+
+addEventListener('resize', () => {
+  camera.aspect = innerWidth/innerHeight; camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+</script>
+</body>
+</html>
